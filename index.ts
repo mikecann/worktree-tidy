@@ -50,8 +50,18 @@ function pruneWorktrees(cwd: string): void {
 
 type Action = 'selected' | 'all' | 'prune' | 'exit';
 
+const USAGE = `Usage: worktree-tidy [--force | -f]
+Pick linked worktrees of the repo you're in to remove. It asks before deleting anything.
+--force passes --force to git worktree remove (it still asks).`;
+
 async function main(): Promise<void> {
-  const force = readArgForce(process.argv.slice(2));
+  const args = process.argv.slice(2);
+  // Agents try --help first; it used to start the picker and wait for keys.
+  if (args.includes('--help') || args.includes('-h')) {
+    console.log(USAGE);
+    return;
+  }
+  const force = readArgForce(args);
   const cwd = process.cwd();
 
   let topLevel: string;

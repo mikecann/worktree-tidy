@@ -19,7 +19,7 @@ jobs:
       - run: bun test
       - name: Check POSIX scripts
         if: runner.os != 'Windows'
-        run: bash -n install.sh install-to-path.sh run.sh worktree-tidy
+        run: for f in install.sh install-to-path.sh run.sh worktree-tidy; do bash -n "$f"; done
       - name: Parse PowerShell scripts and check install/uninstall
         if: runner.os == 'Windows'
         shell: pwsh

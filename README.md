@@ -68,6 +68,7 @@ From any directory inside the Git checkout you want to tidy:
 ```bash
 worktree-tidy          # choose linked worktrees to remove
 worktree-tidy --force  # same as -f, passes --force to git worktree remove
+worktree-tidy --help   # usage, on macOS
 ```
 
 Pick selected linked worktrees or all linked worktrees, then confirm. If any are dirty, it shows modified and untracked files and asks for a separate confirmation before force-removing them. If any contain ignored `.env*`, `*.env` or `.dev.vars*` files (outside `node_modules`, and including ones inside ignored folders like `.vercel/`), it lists those and asks before deleting them too. If a detached worktree has commits that no branch, tag or remote has, it lists them and asks first, since removing the worktree drops Git's last reference to that work. `--force` still asks for those confirmations. If Git refuses one worktree, the rest are still removed and it lists the ones that failed.
