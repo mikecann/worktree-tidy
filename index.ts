@@ -11,6 +11,8 @@ import { execFileSync } from 'node:child_process';
 import { listDirtyWorktrees } from './dirty-worktrees';
 import { printable } from './display';
 import { listIgnoredEnvFiles } from './ignored-env-files';
+import { removeWorktrees } from './remove-worktrees';
+import { listUnreachableHeads } from './unreachable-heads';
 import { loadWorktreeRows, type WorktreeRow } from './worktree-rows';
 
 function exhaustiveCheck(param: never): never {
@@ -42,14 +44,6 @@ function formatBranch(row: Pick<WorktreeRow, 'branch' | 'head'>): string {
   return branch;
 }
 
-function removeWorktrees(paths: string[], cwd: string, force: boolean): void {
-  for (const path of paths) {
-    const args = ['worktree', 'remove', path];
-    if (force) args.push('--force');
-    execFileSync('git', args, { stdio: 'inherit', cwd });
-  }
-}
-
 function pruneWorktrees(cwd: string): void {
   execFileSync('git', ['worktree', 'prune', '--verbose'], { stdio: 'inherit', cwd });
 }
@@ -71,12 +65,15 @@ async function main(): Promise<void> {
 
   const commonDir = gitCommonDir(topLevel);
   const rows = loadWorktreeRows({ cwd: topLevel });
+  // Removals run from the primary checkout, since the current one may be in the batch.
+  const primaryPath = rows.find((r) => r.kind === 'primary')?.path ?? topLevel;
+  const here = (path: string) => (path === topLevel ? ' (you are here)' : '');
 
   console.log(`Common git dir: ${printable(commonDir)}`);
   console.log(`Current checkout: ${printable(topLevel)}\n`);
   console.log('Worktrees:');
   for (const row of rows) {
-    console.log(`  [${row.kind}] ${printable(row.path)}`);
+    console.log(`  [${row.kind}] ${printable(row.path)}${here(row.path)}`);
     console.log(`          ${printable(formatBranch(row))}`);
     if (row.prunable) console.log(`          ${printable(row.prunable)}`);
     if (row.locked) {
@@ -143,7 +140,7 @@ async function main(): Promise<void> {
     const picked = await checkbox({
       message: 'Choose worktrees to remove',
       choices: linked.map((r) => ({
-        name: `${printable(r.path)} (${printable(formatBranch(r))})`,
+        name: `${printable(r.path)} (${printable(formatBranch(r))})${here(r.path)}`,
         value: r.path,
       })),
       required: true,
@@ -196,10 +193,34 @@ async function main(): Promise<void> {
     }
   }
 
-  const shouldForce = force || dirtyWorktrees.length > 0;
-  const forceNote = shouldForce ? 'with --force' : 'without --force';
+  const unreachable = listUnreachableHeads({ cwd: primaryPath, paths: targets });
+  if (unreachable.length > 0) {
+    console.log('These detached worktrees have commits that no branch, tag or remote has:');
+    for (const worktree of unreachable) {
+      console.log(`  ${printable(worktree.path)} at ${worktree.head.slice(0, 7)}`);
+    }
+    console.log('\nRemoving them deletes the last reference to that work, and Git can garbage-collect it.');
+    console.log('To keep one, run `git branch <name> <commit>` first.\n');
+
+    const acceptUnreachable = await confirm({
+      message: `Remove ${unreachable.length} worktree(s) whose commits are on no branch?`,
+      default: false,
+    });
+
+    if (!acceptUnreachable) {
+      console.log('Cancelled.');
+      return;
+    }
+  }
+
+  // Only the worktrees confirmed as dirty above get --force (or all, with -f), so a
+  // clean one that changes while the prompts are open is refused by git, not wiped.
+  const dirtyPaths = new Set(dirtyWorktrees.map((w) => w.path));
+  const removals = targets.map((path) => ({ path, force: force || dirtyPaths.has(path) }));
   const ok = await confirm({
-    message: `Remove ${targets.length} worktree(s) ${forceNote}?\n${targets.map(printable).join('\n')}`,
+    message: `Remove ${targets.length} worktree(s)?\n${removals
+      .map((r) => `${printable(r.path)}${r.force ? ' (--force)' : ''}`)
+      .join('\n')}`,
     default: false,
   });
 
@@ -208,7 +229,17 @@ async function main(): Promise<void> {
     return;
   }
 
-  removeWorktrees(targets, topLevel, shouldForce);
+  // Leave the folder being removed, so this process doesn't hold it open (Windows refuses then).
+  process.chdir(primaryPath);
+  const result = removeWorktrees({ cwd: primaryPath, targets: removals });
+  if (result.failed.length > 0) {
+    console.error(`\nRemoved ${result.removed.length}. These failed:`);
+    for (const failure of result.failed) {
+      console.error(`  ${printable(failure.path)}: ${printable(failure.error.split('\n')[0] ?? '')}`);
+    }
+    process.exitCode = 1;
+    return;
+  }
   console.log('Done.');
 }
 
