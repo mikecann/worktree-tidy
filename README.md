@@ -70,7 +70,7 @@ worktree-tidy          # choose linked worktrees to remove
 worktree-tidy --force  # same as -f, passes --force to git worktree remove
 ```
 
-Pick selected linked worktrees or all linked worktrees, then confirm. If any are dirty, it shows modified and untracked files and asks for a separate confirmation before force-removing them. If any contain ignored `.env*`, `*.env` or `.dev.vars*` files (outside `node_modules`, and including ones inside ignored folders like `.vercel/`), it lists those and asks before deleting them too. `--force` still asks for those confirmations.
+Pick selected linked worktrees or all linked worktrees, then confirm. If any are dirty, it shows modified and untracked files and asks for a separate confirmation before force-removing them. If any contain ignored `.env*`, `*.env` or `.dev.vars*` files (outside `node_modules`, and including ones inside ignored folders like `.vercel/`), it lists those and asks before deleting them too. If a detached worktree has commits that no branch, tag or remote has, it lists them and asks first, since removing the worktree drops Git's last reference to that work. `--force` still asks for those confirmations. If Git refuses one worktree, the rest are still removed and it lists the ones that failed.
 
 If you deleted a worktree's folder by hand, Git still remembers it and lists it as prunable. worktree-tidy shows those as `[prunable]` with Git's reason, and offers to clean up the stale records with `git worktree prune` after you confirm. If a prunable worktree was on a detached HEAD, it shows the commit, because pruning can drop Git's last reference to it.
 
@@ -84,7 +84,7 @@ There is no non-interactive batch mode. To run without installing a command, fir
 | List | Reads `git worktree list --porcelain` and labels checkouts as primary, linked, locked, prunable or unreadable. A linked checkout has its own Git directory inside the repo's shared one, so this works with `--separate-git-dir` repos too. Prunable ones are records whose folder, or the folder's `.git` file, is already gone. Unreadable ones are any other checkout Git can't open. |
 | Remove | Only linked worktrees are selectable. Locked ones are listed with their reason but left alone, because Git refuses to remove them. Run `git worktree unlock` first if you want one gone. Removals run `git worktree remove`. |
 | Prune | Offered when Git reports prunable worktrees. Runs `git worktree prune`, which only drops Git's own records and never deletes folders. |
-| Confirm | Shows local changes and ignored env files, asks before deleting them, then asks for final confirmation. Pruning asks too. Confirmed dirty worktrees are removed with `--force`. |
+| Confirm | Shows local changes and ignored env files, asks before deleting them, then asks for final confirmation. Pruning asks too. Only the dirty worktrees you confirmed are removed with `--force`. |
 
 ## Uninstall
 
