@@ -30,6 +30,8 @@ export function removeWorktrees({
       execFileSync('git', args, { stdio, cwd });
       result.removed.push(path);
     } catch (err) {
+      // Killed by a signal (Ctrl-C): stop the batch rather than carry on removing.
+      if ((err as { signal?: string | null }).signal) throw err;
       result.failed.push({ path, error: err instanceof Error ? err.message : String(err) });
     }
   }

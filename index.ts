@@ -193,10 +193,7 @@ async function main(): Promise<void> {
     }
   }
 
-  const unreachable = listUnreachableHeads({
-    cwd: primaryPath,
-    worktrees: linked.filter((r) => targets.includes(r.path)),
-  });
+  const unreachable = listUnreachableHeads({ cwd: primaryPath, paths: targets });
   if (unreachable.length > 0) {
     console.log('These detached worktrees have commits that no branch, tag or remote has:');
     for (const worktree of unreachable) {
@@ -232,10 +229,14 @@ async function main(): Promise<void> {
     return;
   }
 
+  // Leave the folder being removed, so this process doesn't hold it open (Windows refuses then).
+  process.chdir(primaryPath);
   const result = removeWorktrees({ cwd: primaryPath, targets: removals });
   if (result.failed.length > 0) {
-    console.error(`\nRemoved ${result.removed.length}. Git refused ${result.failed.length}:`);
-    for (const failure of result.failed) console.error(`  ${printable(failure.path)}`);
+    console.error(`\nRemoved ${result.removed.length}. These failed:`);
+    for (const failure of result.failed) {
+      console.error(`  ${printable(failure.path)}: ${printable(failure.error.split('\n')[0] ?? '')}`);
+    }
     process.exitCode = 1;
     return;
   }

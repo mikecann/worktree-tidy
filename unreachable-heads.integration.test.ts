@@ -29,7 +29,7 @@ describe('listUnreachableHeads integration', () => {
     writeFileSync(join(detached, 'tracked.txt'), 'work done here\n');
     runGit({ cwd: detached, args: ['commit', '-am', 'work on a detached HEAD'] });
 
-    const found = listUnreachableHeads({ cwd: mainPath, worktrees: [{ path: detached, branch: null, head: head(detached) }] });
+    const found = listUnreachableHeads({ cwd: mainPath, paths: [detached] });
     expect(found).toEqual([{ path: detached, head: head(detached) }]);
   });
 
@@ -42,13 +42,7 @@ describe('listUnreachableHeads integration', () => {
     writeFileSync(join(onBranch, 'tracked.txt'), 'branch work\n');
     runGit({ cwd: onBranch, args: ['commit', '-am', 'work on a branch'] });
 
-    const found = listUnreachableHeads({
-      cwd: mainPath,
-      worktrees: [
-        { path: detached, branch: null, head: head(detached) },
-        { path: onBranch, branch: 'refs/heads/feature', head: head(onBranch) },
-      ],
-    });
+    const found = listUnreachableHeads({ cwd: mainPath, paths: [detached, onBranch] });
     expect(found).toEqual([]);
   });
 });
